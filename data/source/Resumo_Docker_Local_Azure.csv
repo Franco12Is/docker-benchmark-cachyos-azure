@@ -1,0 +1,33 @@
+benchmark,metric,unit,environment,n_replicates,mean,sample_sd,minimum,maximum
+FIO,fio_mean_latency,ms,Local-CachyOS,5,223.234085,10.063825,206.549705,232.874699
+FIO,fio_mean_latency,ms,Azure-Standard_B2ls_v2,5,150.432778,16.102625,136.871673,176.517779
+FIO,fio_p99_latency,ms,Local-CachyOS,5,625.055438,28.17871,578.339175,652.049156
+FIO,fio_p99_latency,ms,Azure-Standard_B2ls_v2,5,421.211777,45.087351,383.240685,494.249782
+FIO,fio_throughput,MiB/s,Local-CachyOS,5,0.560901,0.026377,0.536769,0.605181
+FIO,fio_throughput,MiB/s,Azure-Standard_B2ls_v2,5,0.838027,0.083006,0.708144,0.913264
+FIO,fio_total_iops,IOPS,Local-CachyOS,5,143.590686,6.75249,137.412953,154.926389
+FIO,fio_total_iops,IOPS,Azure-Standard_B2ls_v2,5,214.534889,21.249551,181.284855,233.795637
+Geekbench 7.1.0,multi_core_score,pontos,Local-CachyOS,5,5151.658975,120.83795,4957.337311,5291.175445
+Geekbench 7.1.0,multi_core_score,pontos,Azure-Standard_B2ls_v2,5,3047.592077,143.012497,2887.671133,3259.413408
+Geekbench 7.1.0,single_core_score,pontos,Local-CachyOS,5,1529.518619,19.877848,1500.327628,1553.115682
+Geekbench 7.1.0,single_core_score,pontos,Azure-Standard_B2ls_v2,5,1496.475142,20.414925,1464.980401,1513.853375
+IOzone 3.508,iozone_read,MB/s,Local-CachyOS,5,98.618958,2.945032,96.666894,103.797477
+IOzone 3.508,iozone_read,MB/s,Azure-Standard_B2ls_v2,5,79.917321,1.605161,78.187088,82.493545
+IOzone 3.508,iozone_reread,MB/s,Local-CachyOS,5,100.345183,4.32437,93.256443,104.301459
+IOzone 3.508,iozone_reread,MB/s,Azure-Standard_B2ls_v2,5,80.591787,3.021134,76.475876,83.013594
+IOzone 3.508,iozone_rewrite,MB/s,Local-CachyOS,5,37.882678,0.919566,36.585739,38.758521
+IOzone 3.508,iozone_rewrite,MB/s,Azure-Standard_B2ls_v2,5,64.007117,2.041543,60.620961,65.377926
+IOzone 3.508,iozone_write,MB/s,Local-CachyOS,5,34.677299,1.022122,33.757824,36.425339
+IOzone 3.508,iozone_write,MB/s,Azure-Standard_B2ls_v2,5,61.809785,1.873889,59.973684,64.618181
+Sysbench Memory,read_seq,MiB/s,Local-CachyOS,5,16223.584946,182.910222,16012.729981,16511.096036
+Sysbench Memory,read_seq,MiB/s,Azure-Standard_B2ls_v2,5,17928.024015,122.772893,17741.441164,18043.362895
+Sysbench Memory,write_seq,MiB/s,Local-CachyOS,5,11950.898342,143.108908,11770.782918,12140.043183
+Sysbench Memory,write_seq,MiB/s,Azure-Standard_B2ls_v2,5,12527.461071,381.617924,12036.371802,12947.677374
+iPerf3,tcp_throughput,Mbit/s,Local-CachyOS,5,8235.655943,163.401917,8068.288888,8419.478902
+iPerf3,tcp_throughput,Mbit/s,Azure-Standard_B2ls_v2,5,4584.991659,201.031081,4396.111085,4868.828681
+iPerf3,udp_jitter,ms,Local-CachyOS,5,0.07706,0.006237,0.068885,0.083534
+iPerf3,udp_jitter,ms,Azure-Standard_B2ls_v2,5,0.129504,0.011966,0.113488,0.143291
+iPerf3,udp_loss,%,Local-CachyOS,5,0.017137,0.004639,0.010559,0.022119
+iPerf3,udp_loss,%,Azure-Standard_B2ls_v2,5,0.061584,0.009567,0.052945,0.076358
+iPerf3,udp_throughput,Mbit/s,Local-CachyOS,5,986.993506,6.370522,979.101382,993.943156
+iPerf3,udp_throughput,Mbit/s,Azure-Standard_B2ls_v2,5,984.603442,11.712284,969.164121,997.886653

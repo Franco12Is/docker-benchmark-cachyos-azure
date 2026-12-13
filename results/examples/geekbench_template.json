@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "environment": "Local-CachyOS",
+  "run_id": "geekbench-run-01",
+  "repetition": 1,
+  "timestamp_utc": "PREENCHER_COM_DATA_UTC_REAL",
+  "hostname": "PREENCHER_COM_HOSTNAME",
+  "parameters": {
+    "tool": "Geekbench",
+    "version": "7.1.0",
+    "execution_context": "PREENCHER: container ou anfitriao",
+    "result_url_or_log": "PREENCHER_COM_URL_OU_CAMINHO_DO_LOG"
+  },
+  "metrics": [
+    {
+      "benchmark": "Geekbench 7.1.0",
+      "metric": "single_core_score",
+      "unit": "pontos",
+      "value": null
+    },
+    {
+      "benchmark": "Geekbench 7.1.0",
+      "metric": "multi_core_score",
+      "unit": "pontos",
+      "value": null
+    }
+  ]
+}

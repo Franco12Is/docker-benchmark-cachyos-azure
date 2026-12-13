@@ -1,0 +1,255 @@
+\documentclass[conference,a4paper]{IEEEtran}
+
+% IEEE conference layout: do not override the class margins, columns or fonts.
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[portuguese]{babel}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{url}
+\usepackage{xurl}
+\usepackage{microtype}
+\usepackage{hyperref}
+
+% Keep the IEEE conference label in English, as specified by the assignment.
+\addto\captionsportuguese{\renewcommand{\abstractname}{Abstract}}
+
+\graphicspath{{../figures/}}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  citecolor=black,
+  urlcolor=blue,
+  pdftitle={Desempenho Docker: CachyOS e Azure},
+  pdfauthor={Francisco Costa; Tiago Valente; Ticiano Chendo; Tiago Silva}
+}
+\urlstyle{same}
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.08}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\githubrepo}{\url{https://github.com/Franco12Is/docker-benchmark-cachyos-azure}}
+\newcommand{\pHolm}{\ensuremath{p_{\mathrm{Holm}}}}
+
+\begin{document}
+
+\title{Desempenho Docker: CachyOS e Azure}
+
+\author{
+\IEEEauthorblockN{Francisco Costa (E12028), Tiago Valente (M16814),\\
+Ticiano Chendo (M16894), Tiago Silva (M16346)}
+\IEEEauthorblockA{Departamento de Informática, Faculdade de Engenharia\\
+Universidade da Beira Interior, Covilhã, Portugal\\
+Email: \{francisco.f.costa, tiago.leandro.valente, ticiano.chendo, tiago.m.silva\}@ubi.pt}
+}
+
+\maketitle
+
+\begin{abstract}
+Este artigo compara workloads Docker num computador com CachyOS e numa máquina virtual Microsoft Azure B2ls v2. São analisadas 16 métricas de CPU, memória, armazenamento e rede, a partir de 160 observações (cinco por métrica e ambiente). Calculam-se estatísticas descritivas, diferenças relativas, intervalos de confiança de 95\% e testes t de Welch com correção de Holm. Os resultados variam por carga: o local destaca-se em CPU multi-core e TCP, enquanto o Azure apresenta médias superiores em várias métricas de memória e armazenamento. As limitações de recursos e proveniência são discutidas.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Azure, benchmark, CachyOS, containers, Docker, desempenho.
+\end{IEEEkeywords}
+
+\section{Introdução}
+A conteinerização permite empacotar aplicações e dependências em ambientes isolados, mantendo a partilha do kernel do sistema operativo anfitrião. O Docker disponibiliza mecanismos para construir imagens, executar containers, gerir volumes e configurar redes. Esta abordagem facilita a portabilidade entre sistemas locais e infraestruturas cloud, mas não elimina a influência do hardware, do kernel, do sistema de ficheiros, do armazenamento e da rede no desempenho observado \cite{docker}.
+
+Este trabalho compara workloads executados em containers Docker em dois ambientes: um computador local com CachyOS e uma máquina virtual Microsoft Azure \texttt{Standard\_B2ls\_v2}, com Ubuntu 24.04. A análise abrange quatro dimensões -- CPU, memória, armazenamento e rede -- recorrendo a Geekbench 7.1.0, Sysbench Memory, IOzone 3.508, FIO e iPerf3.
+
+O objetivo não é identificar um vencedor universal, mas caracterizar o comportamento das duas configurações em diferentes cargas. O computador local reporta quatro núcleos físicos, oito threads e 15,50 GiB de RAM; a VM disponibiliza dois vCPU e 4 GiB. Por isso, os resultados comparam duas plataformas completas e não isolam o efeito do Docker nem garantem equivalência de recursos.
+
+As contribuições incluem a organização dos dados recebidos, o recálculo das estatísticas, a quantificação das diferenças e da incerteza, a aplicação de testes de Welch com correção de Holm e a identificação de limitações que condicionam a interpretação. O repositório complementar disponibiliza os dados preservados, o código de análise e um fluxo preparado para recolhas futuras.
+
+\section{Fundamentação e Trabalhos Relacionados}
+Os containers recorrem a mecanismos do kernel, como namespaces e controlos de recursos, para isolar processos sem executar um kernel convidado por container. Esta arquitetura difere da virtualização tradicional por máquina virtual, embora o container possa ser executado dentro de uma VM cloud. Assim, neste estudo, o Azure continua a ser uma VM; o objeto comparado é o desempenho dos workloads Docker executados dentro de cada anfitrião \cite{docker}.
+
+Felter \textit{et al.} compararam containers Linux e máquinas virtuais, observando desempenho competitivo dos containers em vários workloads e salientando a necessidade de configuração adequada, sobretudo em operações de I/O \cite{felter}. Potdar \textit{et al.} avaliaram containers Docker e máquinas virtuais com benchmarks de CPU, memória e armazenamento, incluindo Sysbench e ferramentas de medição de desempenho \cite{potdar}. Estes estudos motivam a utilização de workloads diversificados: uma única métrica não representa o comportamento global de um sistema.
+
+O presente trabalho distingue-se por manter Docker nos dois lados da comparação: num sistema CachyOS local e numa VM Azure com Ubuntu. As ferramentas têm papéis complementares: Geekbench caracteriza pontuações de CPU \cite{geekbench}; Sysbench permite workloads de memória \cite{sysbench}; IOzone observa operações de sistema de ficheiros \cite{iozone}; FIO configura padrões de I/O e recolhe throughput, IOPS e latências \cite{fio}; e iPerf3 mede fluxos TCP/UDP, incluindo jitter e perda \cite{iperf}. Estas métricas não são diretamente intercambiáveis, devendo ser interpretadas segundo a operação e a unidade correspondente.
+
+\section{Arquitetura e Metodologia}
+\subsection{Arquitetura da experiência}
+A arquitetura lógica contém dois caminhos de execução. No caminho local, os workloads Docker são executados num anfitrião CachyOS; no caminho cloud, são executados em containers Docker dentro de uma VM Azure com Ubuntu 24.04. Em ambos os casos, o processo preparado no repositório recolhe os outputs das ferramentas, associa cada observação ao ambiente e à repetição, e disponibiliza os dados para parsing e análise estatística.
+
+O fluxo de análise é: execução do benchmark, preservação do output original, normalização para registos métricos, agregação por ambiente/métrica e produção de tabelas e figuras. O fluxo automatizado incluído no repositório destina-se a novas recolhas. Não foi utilizado para recriar retroativamente os valores dos CSV de origem.
+
+\subsection{Métricas e conjunto de dados}
+A Tabela~\ref{tab:benchmarks} resume as ferramentas e as métricas presentes nos dados recebidos. O conjunto detalhado contém 160 observações: 16 métricas, dois ambientes e cinco observações por métrica/ambiente.
+
+\begin{table*}[!t]
+\caption{Ferramentas e métricas analisadas.}
+\label{tab:benchmarks}
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}p{1.15in}p{1.45in}Y@{}}
+\toprule
+Dimensão & Ferramenta & Métricas\\
+\midrule
+CPU & Geekbench 7.1.0 & Pontuações single-core e multi-core\\
+Memória & Sysbench Memory & Leitura e escrita sequenciais (MiB/s)\\
+Armazenamento & IOzone 3.508 & Write, rewrite, read e reread (MB/s)\\
+Armazenamento & FIO & Throughput, IOPS, latência média e p99\\
+Rede & iPerf3 & Throughput TCP/UDP, jitter e perda de pacotes\\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\subsection{Análise estatística}
+Para cada métrica calcularam-se a média e o desvio-padrão amostral. A diferença relativa é definida por
+\begin{equation}
+\Delta_{\%}=100\left(\frac{\bar{x}_{Azure}}{\bar{x}_{Local}}-1\right).
+\label{eq:delta}
+\end{equation}
+Um valor positivo indica média superior no Azure; um valor negativo indica média inferior. Isso não significa necessariamente melhor desempenho: valores elevados tendem a ser favoráveis em throughput, enquanto valores baixos são preferíveis em latência, jitter e perda.
+
+A comparação de médias utiliza o teste t bilateral de Welch, sem pressupor igualdade das variâncias:
+\begin{equation}
+t=\frac{\bar{x}_{Azure}-\bar{x}_{Local}}
+{\sqrt{s_{Azure}^{2}/n_{Azure}+s_{Local}^{2}/n_{Local}}}.
+\label{eq:welch}
+\end{equation}
+Os graus de liberdade seguem a aproximação de Welch--Satterthwaite. Para as 16 comparações foi aplicada a correção de Holm--Bonferroni \cite{welch,holm}. Os IC de 95\% das diferenças relativas foram estimados pelo método de Fieller, usando o valor crítico t associado aos graus de liberdade de Welch \cite{fieller}. Os intervalos por métrica não são simultâneos; a decisão de significância utiliza os valores-p ajustados. Com $n=5$ por grupo, a inferência é exploratória e depende da independência das observações e da adequação aproximada da distribuição amostral.
+
+\section{Configuração Experimental}
+\subsection{Plataformas}
+A Tabela~\ref{tab:platforms} resume as configurações descritas nos ficheiros do projeto. Estes valores correspondem à informação fornecida para os ambientes e não a uma auditoria independente realizada durante esta revisão.
+
+\begin{table*}[!t]
+\caption{Caracterização dos ambientes reportados.}
+\label{tab:platforms}
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}p{1.65in}YY@{}}
+\toprule
+Característica & Local -- CachyOS & Azure -- \texttt{Standard\_B2ls\_v2}\\
+\midrule
+Sistema operativo & CachyOS x86\_64; kernel 7.3.6-3-cachyos & Ubuntu 24.04\\
+CPU reportada & Intel Core i7-7700; 4 núcleos/8 threads & Intel Xeon Platinum 8370C; 2 vCPU\\
+Memória & 15,50 GiB & 4 GiB (cerca de 3,8 GiB visíveis)\\
+Sistema de ficheiros & Btrfs & ext4\\
+Armazenamento & HDD SATA Seagate 1 TB e Toshiba 465,76 GiB (7200 rpm) & Disco do sistema de 30 GB; SKU não indicado\\
+Docker reportado & CLI 29.10.1 & Engine 29.1.3; overlayfs\\
+Localização & -- & Austria East, zona 2\\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+A documentação Microsoft indica que a VM B2ls v2 disponibiliza dois vCPU e 4 GiB de RAM. A série Bsv2 utiliza créditos de CPU; para este tamanho são indicados 30\% de desempenho base, 60 créditos iniciais e acumulação de 36 créditos por hora \cite{azurebsv2}. O saldo de créditos durante as medições não consta dos dados. Também não é identificado o SKU do disco Azure nem o disco local exato utilizado pelo Docker Root Directory ou pelos ficheiros de teste. Os dois ambientes reportam versões Docker diferentes, constituindo outro fator não controlado.
+
+\subsection{Proveniência e reprodutibilidade}
+Foram preservados os três CSV de origem. O CSV detalhado contém 160 registos (80 por ambiente), organizados em 16 métricas com cinco observações por ambiente. Os resumos foram recalculados a partir desses registos e reproduzem as médias, desvios-padrão, mínimos e máximos fornecidos, com diferenças residuais de arredondamento inferiores a 0,001 nas métricas comparadas.
+
+Não foram incluídos no arquivo original os outputs brutos das ferramentas (por exemplo, JSON do FIO/iPerf3, relatórios completos do IOzone/Sysbench ou resultados exportados do Geekbench). Assim, os CSV podem ser recalculados, mas não é possível reconstruir de forma independente a cadeia completa entre comando, output bruto e valor registado. O Dockerfile e os scripts do repositório preparam recolhas futuras, mas não constituem prova de que os resultados aqui analisados foram novamente medidos.
+
+A configuração do harness incluída prevê cinco repetições, preservação dos outputs e perfis \texttt{host} e \texttt{matched}. Este último limita os containers a 2 CPU e 4 GiB, permitindo uma comparação complementar com recursos atribuídos aproximados. Os resultados analisados neste artigo não correspondem a essa execução controlada. O Geekbench é executado separadamente com uma cópia legítima, devido ao seu licenciamento.
+
+\section{Resultados Experimentais}
+\subsection{Comparação global}
+A Tabela~\ref{tab:results} apresenta média $\pm$ desvio-padrão, variação relativa Azure face ao Local, IC 95\% de Fieller e valor-p ajustado por Holm. Os valores foram recalculados a partir dos CSV de origem.
+
+\begin{table*}[!t]
+\caption{Resultados por métrica: média $\pm$ desvio-padrão e comparação estatística.}
+\label{tab:results}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\textwidth}{@{}p{1.28in}p{1.12in}p{1.12in}Yp{0.48in}@{}}
+\toprule
+Métrica (unidade) & Local & Azure & $\Delta_{\%}$ (IC 95\%) & $\pHolm$\\
+\midrule
+Geekbench single-core (pts.) & 1529,52 $\pm$ 19,88 & 1496,48 $\pm$ 20,41 & $-2,16$ [$-4,04$; $-0,24$] & 0,073\\
+Geekbench multi-core (pts.) & 5151,66 $\pm$ 120,84 & 3047,59 $\pm$ 143,01 & $-40,84$ [$-44,02$; $-37,59$] & $<0,001$\\
+Sysbench leitura (MiB/s) & 16223,58 $\pm$ 182,91 & 17928,02 $\pm$ 122,77 & $+10,51$ [$+8,98$; $+12,06$] & $<0,001$\\
+Sysbench escrita (MiB/s) & 11950,90 $\pm$ 143,11 & 12527,46 $\pm$ 381,62 & $+4,82$ [$+0,92$; $+8,76$] & 0,073\\
+IOzone write (MB/s) & 34,68 $\pm$ 1,02 & 61,81 $\pm$ 1,87 & $+78,24$ [$+70,23$; $+86,62$] & $<0,001$\\
+IOzone rewrite (MB/s) & 37,88 $\pm$ 0,92 & 64,01 $\pm$ 2,04 & $+68,96$ [$+61,53$; $+76,65$] & $<0,001$\\
+IOzone read (MB/s) & 98,62 $\pm$ 2,95 & 79,92 $\pm$ 1,61 & $-18,96$ [$-22,05$; $-15,71$] & $<0,001$\\
+IOzone reread (MB/s) & 100,35 $\pm$ 4,32 & 80,59 $\pm$ 3,02 & $-19,69$ [$-24,36$; $-14,68$] & $<0,001$\\
+FIO throughput (MiB/s) & 0,561 $\pm$ 0,026 & 0,838 $\pm$ 0,083 & $+49,41$ [$+30,75$; $+68,96$] & 0,005\\
+FIO IOPS & 143,59 $\pm$ 6,75 & 214,53 $\pm$ 21,25 & $+49,41$ [$+30,75$; $+68,96$] & 0,005\\
+FIO latência média (ms) & 223,23 $\pm$ 10,06 & 150,43 $\pm$ 16,10 & $-32,61$ [$-40,82$; $-24,10$] & $<0,001$\\
+FIO latência p99 (ms) & 625,06 $\pm$ 28,18 & 421,21 $\pm$ 45,09 & $-32,61$ [$-40,82$; $-24,10$] & $<0,001$\\
+iPerf3 TCP (Mbit/s) & 8235,66 $\pm$ 163,40 & 4584,99 $\pm$ 201,03 & $-44,33$ [$-47,09$; $-41,52$] & $<0,001$\\
+iPerf3 UDP (Mbit/s) & 986,99 $\pm$ 6,37 & 984,60 $\pm$ 11,71 & $-0,24$ [$-1,70$; $+1,23$] & 0,702\\
+iPerf3 jitter UDP (ms) & 0,077 $\pm$ 0,006 & 0,130 $\pm$ 0,012 & $+68,06$ [$+46,69$; $+92,08$] & $<0,001$\\
+iPerf3 perda UDP (\%) & 0,017 $\pm$ 0,005 & 0,062 $\pm$ 0,010 & $+259,35$ [$+160,13$; $+429,10$] & $<0,001$\\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.98\textwidth]{delta_percentual_ic95.png}
+\caption{Variação relativa da média Azure face ao Local e IC 95\% de Fieller aproximado. Os intervalos não são simultâneos; os valores-p foram ajustados por Holm.}
+\label{fig:forest}
+\end{figure*}
+
+\subsection{CPU e memória}
+No Geekbench, a pontuação single-core média do Azure é 2,16\% inferior à local, mas não mantém significância após Holm ($\pHolm=0,073$). A diferença multi-core é mais expressiva: o Azure apresenta uma média 40,84\% inferior ($\pHolm<0,001$), resultado compatível com a diferença de recursos de CPU, embora não permita isolar apenas o efeito do processador. No Sysbench, o Azure regista uma média 10,51\% superior em leitura sequencial. A escrita é 4,82\% superior, mas não ultrapassa o limiar após correção múltipla ($\pHolm=0,073$).
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.485\textwidth]{cpu_geekbench.png}\hfill
+\includegraphics[width=0.485\textwidth]{memory_sysbench.png}
+\caption{CPU e memória: médias e IC 95\% por ambiente (Geekbench, à esquerda; Sysbench Memory, à direita).}
+\label{fig:cpu-memory}
+\end{figure*}
+
+\subsection{Armazenamento}
+O IOzone apresenta resultados dependentes da operação. O Azure obtém médias superiores em escrita (+78,24\%) e reescrita (+68,96\%); o ambiente local apresenta médias superiores em leitura (a média Azure é 18,96\% inferior) e releitura (19,69\% inferior). As quatro diferenças mantêm significância após Holm. No FIO, o Azure apresenta throughput e IOPS cerca de 49,41\% superiores, e latências média e p99 cerca de 32,61\% inferiores. Contudo, os valores fornecidos revelam dependências exatas: throughput = IOPS $\times$ 4 KiB e latência p99 = 2,8 $\times$ latência média em todas as observações. Assim, não representam quatro evidências independentes; a confirmação requer os JSON originais do FIO.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.485\textwidth]{disk_iozone.png}\hfill
+\includegraphics[width=0.485\textwidth]{disk_fio.png}
+\caption{Armazenamento: médias e IC 95\% por ambiente (IOzone, à esquerda; FIO, à direita).}
+\label{fig:storage}
+\end{figure*}
+
+\subsection{Rede}
+O throughput TCP médio local é 8235,66 Mbit/s, face a 4584,99 Mbit/s no Azure (diferença Azure/Local de $-44,33\%$). O throughput UDP é praticamente igual ($-0,24\%$; $\pHolm=0,702$), não se observando evidência estatística de diferença ao nível de 5\%. O jitter e a perda UDP são superiores no Azure. No entanto, o throughput TCP local excede os 100 Mbit/s reportados para a interface física Intel I219-V. A topologia original do iPerf3 não está suficientemente documentada, pelo que estes valores não devem ser interpretados automaticamente como velocidade da ligação física ou da Internet.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{network_iperf3.png}
+\caption{iPerf3: médias e IC 95\% por ambiente.}
+\label{fig:network}
+\end{figure}
+
+\subsection{Síntese das diferenças}
+A Figura~\ref{fig:forest} mostra a variação relativa Azure face ao Local. Em 13 das 16 métricas, o teste de Welch mantém evidência estatística após a correção de Holm ($\pHolm<0,05$). Não ultrapassam esse limiar Geekbench single-core, Sysbench escrita e iPerf3 UDP throughput. A direção mais favorável depende da métrica: valores superiores são desejáveis em throughput, enquanto latência, jitter e perda devem ser menores.
+
+\section{Discussão e Limitações}
+Os resultados não apontam para superioridade global de uma plataforma. O local destaca-se na pontuação Geekbench multi-core e no throughput TCP registado; o Azure apresenta médias superiores em leitura sequencial de memória, escrita/re-escrita IOzone e indicadores FIO. Estas diferenças podem resultar da combinação de CPU, memória, sistema de ficheiros, armazenamento, virtualização e configuração do workload.
+
+A interpretação é limitada por oito fatores principais: (i) apenas cinco observações por grupo; (ii) ausência de logs brutos para auditar a recolha; (iii) recursos assimétricos entre os anfitriões; (iv) saldo de créditos CPU da VM Azure desconhecido; (v) SKU/cache do disco Azure e disco local efetivo não identificados; (vi) versões Docker reportadas diferentes; (vii) topologia do ensaio iPerf3 original insuficientemente documentada; e (viii) dependências matemáticas entre métricas FIO. Os IC por métrica também não têm cobertura simultânea, embora os testes tenham sido corrigidos por Holm.
+
+A comparação não mede o custo isolado do Docker nem uma ligação de rede entre o computador e Azure. Os ensaios iPerf3 preparados no repositório ligam dois containers na bridge do mesmo anfitrião. Para avaliar a ligação entre plataformas será necessário executar um cliente num ambiente e um servidor no outro, documentando portas, firewall/NSG, direção, duração e condições de rede. Uma nova recolha deverá registar o digest da imagem, versões das ferramentas, comandos completos, Docker Root Directory, SKU e cache do disco, créditos CPU Azure e utilização dos anfitriões.
+
+\section{Conclusões}
+A análise dos dados fornecidos mostra que o desempenho varia com a carga. O computador local apresenta uma média superior no Geekbench multi-core e no throughput TCP indicado; o Azure apresenta médias superiores em leitura sequencial de memória, escrita/re-escrita IOzone e nos indicadores FIO fornecidos. O throughput UDP é semelhante e não revela diferença estatisticamente significativa após Holm. No total, 13 das 16 métricas mantêm significância estatística após correção múltipla.
+
+Não é possível concluir que uma plataforma seja globalmente superior nem atribuir as diferenças exclusivamente ao Docker, devido à desigualdade de recursos, à caracterização incompleta dos discos e da rede e à ausência dos outputs brutos. Como trabalho futuro, propõe-se repetir os testes com recolha dos outputs originais, usar a mesma imagem por digest, executar os perfis \texttt{host} e \texttt{matched}, registar os créditos Azure e medir explicitamente a comunicação entre anfitriões. O código, os dados de apoio, as figuras e as instruções de reprodução deste estudo estão associados ao repositório \githubrepo. 
+
+\begin{thebibliography}{99}
+\bibitem{docker} Docker, ``Docker Engine overview,'' Docker Documentation. [Online]. Available: \url{https://docs.docker.com/engine/}. Accessed: Dec. 13, 2026.
+\bibitem{felter} W. Felter, A. Ferreira, R. Rajamony, and J. Rubio, ``An updated performance comparison of virtual machines and Linux containers,'' in \textit{Proc. IEEE Int. Symp. Performance Analysis of Systems and Software (ISPASS)}, 2015, pp. 171--172, doi: 10.1109/ISPASS.2015.7095802.
+\bibitem{potdar} A. M. Potdar, N. D. G. Narayan, S. Kengond, and M. M. Mulla, ``Performance evaluation of Docker container and virtual machine,'' \textit{Procedia Computer Science}, vol. 171, pp. 1419--1428, 2020, doi: 10.1016/j.procs.2020.04.152.
+\bibitem{geekbench} Primate Labs, ``Geekbench 7.'' [Online]. Available: \url{https://www.geekbench.com/}.
+\bibitem{sysbench} A. Kopytov, ``Sysbench: scriptable database and system performance benchmark.'' [Online]. Available: \url{https://github.com/akopytov/sysbench}.
+\bibitem{iozone} IOzone, ``IOzone filesystem benchmark.'' [Online]. Available: \url{https://www.iozone.org/}.
+\bibitem{fio} FIO, ``fio documentation.'' [Online]. Available: \url{https://fio.readthedocs.io/en/latest/fio_doc.html}.
+\bibitem{iperf} ESnet, ``iPerf3 documentation and user guide.'' [Online]. Available: \url{https://software.es.net/iperf/}.
+\bibitem{azurebsv2} Microsoft, ``Bsv2-series sizes,'' Azure Virtual Machines documentation. [Online]. Available: \url{https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/bsv2-series}.
+\bibitem{welch} B. L. Welch, ``The generalization of `Student's' problem when several different population variances are involved,'' \textit{Biometrika}, vol. 34, nos. 1--2, pp. 28--35, 1947.
+\bibitem{holm} S. Holm, ``A simple sequentially rejective multiple test procedure,'' \textit{Scandinavian Journal of Statistics}, vol. 6, no. 2, pp. 65--70, 1979.
+\bibitem{fieller} E. C. Fieller, ``Some problems in interval estimation,'' \textit{Journal of the Royal Statistical Society: Series B}, vol. 16, no. 2, pp. 175--185, 1954.
+\end{thebibliography}
+
+\end{document}
